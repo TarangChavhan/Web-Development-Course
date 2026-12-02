@@ -1,0 +1,25 @@
+.navbar{
+    display: flex;
+    flex-direction: row;
+    justify-content: space-around;
+    background-color: green;
+    color: black;
+}
+.Container{
+    display: flex;
+    flex-direction: row;
+    list-style: none;
+    border-radius: 10px;
+}
+.item{
+    margin: 16px;
+    background-color: greenyellow;
+    padding: 5px;
+    border-radius: 5px;
+}
+li a{
+    text-decoration: none;
+    color: black;
+    font-weight: 500;
+
+}

@@ -1,0 +1,63 @@
+
+from app.Accounts.models import User
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from fastapi import HTTPException, status
+from app.Accounts.schemas import UserCreate, UserLogin
+from app.Accounts.utils import hash_password, verify_email_token_and_get_user_id, verify_password, create_email_verification_token
+
+
+async def create_user(session: AsyncSession, user: UserCreate):
+
+    stmt = select(User).where(User.email == user.email)
+    result = await session.scalar(stmt)
+
+    if result:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email Already registered"
+        )
+
+    new_user = User(
+        email=user.email,
+        hashed_password=hash_password(user.password)
+    )
+
+    session.add(new_user)
+    await session.commit()
+    await session.refresh(new_user)
+
+    return new_user
+
+async def authenticate_user(session:AsyncSession,user_login:UserLogin):
+    stmt = select(User).where(User.email==user_login.email)
+    result = await session.scalars(stmt)
+    user = result.first()
+
+    if not user or not verify_password(user_login.password,user.hashed_password):
+        return None
+    return user
+
+async def email_verification_send(user : User):
+    token = create_email_verification_token(user.id)
+    link = f"http://localhost:8000/account/verify?token={token}"
+    print(f"Verify your email: {link}")
+    return {
+        "msg":"Verification email sent"
+    }
+
+async def verify_email_token(session: AsyncSession, token:str):
+    user_id = verify_email_token_and_get_user_id(token,"verify_email")
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inavlid or expired token")
+    stmt = select(User).where(User.id == user_id)
+    result = await session.scalars(stmt)
+    user = result.first()
+
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user.is_Verified = True
+    session.add(user)
+    await session.commit()
+    return {"msg":"Email verified successfully"}
+
